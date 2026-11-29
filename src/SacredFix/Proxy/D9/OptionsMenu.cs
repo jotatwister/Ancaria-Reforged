@@ -151,6 +151,8 @@ internal static unsafe class OptionsMenu
         Help(t, "Tamaño de los iconos de efectos activos.");
         Bool(t, cfg, "Nivel y supervivencia", "Hud", "HeroInfo", true, v => Overlay.SetHeroInfo(v == "1"));
         Help(t, "Muestra junto al retrato del héroe su nivel y el bonus de supervivencia, sin abrir la ficha del personaje.");
+        Bool(t, cfg, "Contador de pociones", "Hud", "PotionCount", true, v => Overlay.SetPotionCount(v == "1"));
+        Help(t, "Muestra sobre cada botón de poción de la barra cuántas te quedan en el inventario. Si no queda ninguna, no sale nada.");
         Bool(t, cfg, "Misiones a la izquierda", "Hud", "Quests", true, v => QuestTracker.Enabled = v == "1");
         Help(t, "Lista de misiones con su título y el objetivo actual, a la izquierda, debajo del minimapa.");
         Header(t, "Nombres de objetos (Alt)");

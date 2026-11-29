@@ -32,7 +32,7 @@
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
     <IlcGenerateStackTraceData>false</IlcGenerateStackTraceData>
 
-    <Version>0.9.4</Version>
+    <Version>0.9.5</Version>
   </PropertyGroup>
 
   <!-- En la DLL, solo el nombre del archivo de símbolos (ddraw.pdb), sin la carpeta de quien la compila -->
@@ -44,5 +44,9 @@
   <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)obj\early.obj')">
     <NativeLibrary Include="$(MSBuildThisFileDirectory)obj\early.obj" />
   </ItemGroup>
+  <!-- Sin early.obj la DLL sale incompleta sin avisar (sin idioma del juego, voces ni arreglo del foco): se para aquí -->
+  <Target Name="RequireEarlyObj" BeforeTargets="Build;Publish" Condition="!Exists('$(MSBuildThisFileDirectory)obj\early.obj')">
+    <Error Text="Falta obj\early.obj: compila antes native\early.c (pasos en el README). / Missing obj\early.obj: compile native\early.c first (see the README)." />
+  </Target>
 
 </Project>

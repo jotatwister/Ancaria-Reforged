@@ -15,7 +15,7 @@ internal static unsafe partial class Overlay
     public static bool Enabled { get; private set; }
     public static bool Cooldowns { get; private set; }
     public static bool HeroInfo { get; private set; }
-    public static bool Any => Enabled || Cooldowns || HeroInfo;
+    public static bool Any => Enabled || Cooldowns || HeroInfo || PotionCount;
     private static int _x = 150, _y = 6, _size = 16;
     // todos los caracteres latinos (ASCII, Latin-1 y Latin Extended-A: también č, ř, š, ž...) para los textos del juego
     private static readonly string Chars = BuildChars();
@@ -55,6 +55,7 @@ internal static unsafe partial class Overlay
         _size = Math.Clamp(cfg.GetInt("Fps", "Size", 16), 8, 64);
         Cooldowns = cfg.GetBool("Keys", "CooldownSeconds", true);
         HeroInfo = cfg.GetBool("Hud", "HeroInfo", true);
+        PotionCount = cfg.GetBool("Hud", "PotionCount", true);
         QuestTracker.Init(cfg);
         AutoGold.Init(cfg);
         TrackEnemy.Init(cfg);
@@ -177,6 +178,7 @@ internal static unsafe partial class Overlay
         {
             if (Cooldowns) AddCooldowns(CollectCooldowns(), sx, sy, shadow);
             if (HeroInfo && gameUi) AddHeroInfo(sx, sy, shadow);
+            if (PotionCount && gameUi) AddPotions(sx, sy, shadow);
         }
         if (_nq > 0) fixed (float* v = _verts) Backend.Current.DrawOverlay(_font, v, _nq);
         FlushSharp(false);
@@ -192,7 +194,7 @@ internal static unsafe partial class Overlay
     {
         // misiones (letra del juego, otra textura): una vez por fotograma de la partida
         if (_gameUi && !_questsDone) { _questsDone = true; try { QuestTracker.DrawInScene(); } catch { } }
-        if (_cdInScene || !(Cooldowns || HeroInfo) || !Backend.Current.Ready || !BuildFont()) return;
+        if (_cdInScene || !(Cooldowns || HeroInfo || PotionCount) || !Backend.Current.Ready || !BuildFont()) return;
         var (w, h) = Backend.Current.SceneSize;
         if (w <= 0 || h <= 0) return;
         float sx = w / (float)Display.Width, sy = h / (float)Display.Height;
@@ -200,6 +202,7 @@ internal static unsafe partial class Overlay
         _nq = 0;
         AddCooldowns(nCd, sx, sy, Math.Max(1f, 1.5f * sy));
         if (HeroInfo && _gameUi) AddHeroInfo(sx, sy, Math.Max(1f, 1.5f * sy));
+        if (PotionCount && _gameUi) AddPotions(sx, sy, Math.Max(1f, 1.5f * sy));
         if (_nq == 0 && !SharpPending()) { _cdInScene = true; return; }
         bool ok = true;
         if (_nq > 0) fixed (float* v = _verts) ok = Backend.Current.DrawOverlayInScene(_font, v, _nq);

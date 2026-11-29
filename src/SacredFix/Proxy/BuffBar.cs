@@ -182,6 +182,7 @@ internal static unsafe class BuffBar
         Enabled = cfg.GetBool("Buffs", "Enabled", true);
         _size = Math.Clamp(cfg.GetInt("Buffs", "Size", 32), 16, 96);
         _crop = Math.Clamp(cfg.GetInt("Buffs", "Crop", 12), 0, 40) / 100f;
+        PotionCrop = Math.Clamp(cfg.GetInt("Buffs", "PotionCrop", 20), 0, 45) / 100f;
         _top = cfg.GetInt("Buffs", "Y", 14);
         _right = cfg.GetInt("Buffs", "Right", 104); // distancia desde el borde derecho de la pantalla al primer icono
         _variant = Math.Clamp(cfg.GetInt("Buffs", "Variant", 2), 0, 2);
@@ -401,9 +402,82 @@ internal static unsafe class BuffBar
             float x = screenW - _right - shown * (_size + _gap) - _size, y = _top;
             shown++;
             nint tex = Icon(id, out float iu0, out float iv0, out float iu1, out float iv1);
+            DrawIcon(device, ref rs, x, y, tex, iu0, iv0, iu1, iv1, left, total, 0xFF8A6230);
+        }
+        // 3) Pociones con efecto de duración (azul: mentor; negra: muerte de no muertos)
+        shown = DrawPotions(device, ref rs, hero, screenW, shown);
+        rs.RestoreAll();
+    }
+
+    // ---- pociones ----
+    // Al beberla, el héroe recibe el evento 7 (azul) o 6 (negra) y su manejador (0x52E590, 0x52ED60/0x52ED8E) llama a
+    // 0x582D50(estadísticas = héroe + 0x3A8, 0x21, subtipo 5 o 4, porcentaje [0xAD55B0] o [0xAD55F0], duración).
+    // Los modificadores con tiempo están en el vector [héroe + 0x3A8 + 0x11A .. + 0x11E], 0x20 bytes cada uno: tipo +0,
+    // subtipo +4, tiempo +0x18 (float, s; al beber otra se queda el mayor). Duración total: la mayor vista desde que empezó.
+    private static readonly Dictionary<int, float> _potTotal = new();
+    private static readonly HashSet<int> _potLogged = new();
+    private static int _potDiag;
+
+    private static int DrawPotions(nint device, ref MiniMap.States rs, nint hero, int screenW, int shown)
+    {
+        try
+        {
+            nint st = *(nint*)(hero + 0x3A8 + 0x11A), en = *(nint*)(hero + 0x3A8 + 0x11E);
+            if (st == 0 || en <= st || en - st > 0x20 * 256) { _potTotal.Clear(); return shown; }
+            var seen = new HashSet<int>();
+            for (nint e = st; e + 0x20 <= en; e += 0x20)
+            {
+                if (*(int*)e != 0x21) continue;
+                int sub = *(int*)(e + 4);
+                if (sub != 4 && sub != 5) continue;
+                float left = *(float*)(e + 0x18);
+                if (!(left > 0.05f) || left > 36000) continue;
+                seen.Add(sub);
+                if (!_potTotal.TryGetValue(sub, out float total) || left > total + 0.5f) _potTotal[sub] = total = left;
+                if (_potLogged.Add(sub) || (_potDiag < 6 && ++_potDiag > 0 && left < total - 5 && left > total - 6))
+                {
+                    var sb = new System.Text.StringBuilder();
+                    for (int k = 0; k < 8; k++) sb.Append($" {*(uint*)(e + k * 4):X8}");
+                    Log.Info($"BuffBar: poción {(sub == 5 ? "del mentor" : "de muerte de no muertos")}: {left:0.#} de {total:0.#} s (entrada:{sb})");
+                }
+                float x = screenW - _right - shown * (_size + _gap) - _size, y = _top;
+                shown++;
+                // icono: el frasco de esa poción en la barra (mentor azul, no muertos morado)
+                nint ptex = PotionIcon(sub == 5 ? 1 : 3, out float pu0, out float pv0, out float pu1, out float pv1);
+                DrawIcon(device, ref rs, x, y, ptex, pu0, pv0, pu1, pv1, left, total, sub == 5 ? 0xFF2F62C8 : 0xFF6A2C8E, crop: PotionCrop);
+            }
+            foreach (var k in new List<int>(_potTotal.Keys)) if (!seen.Contains(k)) _potTotal.Remove(k);
+        }
+        catch (Exception ex) { if (_potDiag++ < 3) Log.Error("BuffBar: pociones: " + ex.Message); }
+        return shown;
+    }
+
+    /// <summary>
+    /// <summary>
+    /// Frasco de la poción para el icono: el dibujo de su botón en la barra. Están en GUI_main_05.TGA, en una columna de
+    /// frascos (x 129, uno cada 33 px desde y 65: rojo, azul, verde, morado, amarillo); el botón usa un recuadro de 35 px
+    /// (visto en el botón de muerte de no muertos: uv 0,504,0,631-0,641,0,768 = el morado). color: 1 azul, 3 morado.
+    /// </summary>
+    private static nint PotionIcon(int color, out float u0, out float v0, out float u1, out float v1)
+    {
+        u0 = 129f / 256f; u1 = 161f / 256f;                       // el dibujo exacto de 32x32
+        v0 = (65f + 33f * color) / 256f; v1 = v0 + 32f / 256f;
+        nint t;
+        fixed (byte* name = "GUI_main_05.TGA\0"u8) t = Texture((nint)name);
+        if (_potIconLogs++ < 2) Log.Info($"BuffBar: icono de poción (color {color}): GUI_main_05.TGA -> textura 0x{t:X}");
+        return t;
+    }
+    private static int _potIconLogs;
+    /// <summary>Recorte de cada lado del frasco: el dibujo de 32x32 lleva su propio aro gris de botón ([Buffs] PotionCrop).</summary>
+    public static float PotionCrop = 0.2f;
+
+    private static void DrawIcon(nint device, ref MiniMap.States rs, float x, float y, nint tex, float iu0, float iv0, float iu1, float iv1, float left, float total, uint fallback, float inset = 0, float crop = -1)
+    {
+        {
             // El dibujo del icono ya es redondo y tiene su propio borde oscuro: se recorta el margen para que su
             // círculo llene el aro ([Buffs] Crop, % de cada lado).
-            float cu = (iu1 - iu0) * _crop, cv = (iv1 - iv0) * _crop;
+                if (crop < 0) crop = inset > 0 ? 0 : _crop;
+            float cu = (iu1 - iu0) * crop, cv = (iv1 - iv0) * crop;
             iu0 += cu; iu1 -= cu; iv0 += cv; iv1 -= cv;
             float cx = x + _size / 2f, cy = y + _size / 2f, r = _size / 2f;
             // 1) círculo en la plantilla: el icono (cuadrado) solo se pinta dentro
@@ -425,10 +499,18 @@ internal static unsafe class BuffBar
             {
                 rs.Tss(1, 4); rs.Tss(2, 2); rs.Tss(3, 0); // COLOROP MODULATE, ARG1 TEXTURE, ARG2 DIFFUSE
                 rs.Tss(4, 4); rs.Tss(5, 2); rs.Tss(6, 0);
-                Quad(device, x, y, _size, _size, 0xFFFFFFFF, tex, iu0, iv0, iu1, iv1);
+                if (inset > 0)
+                {
+                    rs.Tss(1, 3); rs.Tss(4, 3);
+                    MiniMap.Disc(device, cx, cy, r, 0xFF141210); // fondo oscuro, como los botones de la barra
+                    rs.Tss(1, 4); rs.Tss(4, 4);
+                    float m = _size * inset;
+                    Quad(device, x + m, y + m, _size - 2 * m, _size - 2 * m, 0xFFFFFFFF, tex, iu0, iv0, iu1, iv1);
+                }
+                else Quad(device, x, y, _size, _size, 0xFFFFFFFF, tex, iu0, iv0, iu1, iv1);
             }
             rs.Tss(1, 3); rs.Tss(4, 3);
-            if (tex == 0) MiniMap.Disc(device, cx, cy, r, 0xFF8A6230);
+            if (tex == 0) MiniMap.Disc(device, cx, cy, r, fallback);
             if (stencil) rs.Set(52, 0);
             // 3) velo en sector: lo que ya ha pasado, en el sentido de las agujas del reloj desde arriba
             float gone = Math.Clamp(1f - left / total, 0f, 1f);
@@ -436,7 +518,6 @@ internal static unsafe class BuffBar
             // 4) aro metálico fino
             MiniMap.Ring(device, cx, cy, r, 0.4f);
         }
-        rs.RestoreAll();
     }
 
     /// <summary>Sector circular desde arriba, en el sentido de las agujas del reloj, que cubre la fracción dada.</summary>

@@ -107,6 +107,9 @@ internal static class Lang
         ["Nivel y supervivencia"] = "Level and survival",
         ["Muestra junto al retrato del héroe su nivel y el bonus de supervivencia, sin abrir la ficha del personaje."] =
             "Shows the hero's level and survival bonus by the portrait, without opening the character sheet.",
+        ["Contador de pociones"] = "Potion counter",
+        ["Muestra sobre cada botón de poción de la barra cuántas te quedan en el inventario. Si no queda ninguna, no sale nada."] =
+            "Shows on each potion button of the bar how many you have left in the inventory. If there are none, nothing is shown.",
         ["Misiones a la izquierda"] = "Quests on the left",
         ["Lista de misiones con su título y el objetivo actual, a la izquierda, debajo del minimapa."] =
             "List of quests with their title and current objective, on the left, below the minimap.",
