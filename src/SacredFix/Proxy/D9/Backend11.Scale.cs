@@ -22,6 +22,14 @@ internal sealed unsafe partial class Backend11
     private int RW, RH;
     private float Sx = 1, Sy = 1;
     private bool Scaled => RW != Width || RH != Height;
+    /// <summary>
+    /// Lo 2D no lee nunca fuera de su pieza, con cualquier configuración: al ampliar, el filtro mezcla texels vecinos;
+    /// con MSAA, en el borde de la pieza la coordenada va al centroide de la parte cubierta y cae fuera (con el modo de
+    /// repetición leía el lado contrario de la textura: juntas en el pergamino del diario y marcos en los iconos); y sin
+    /// nada de eso, una pieza puesta en medio píxel haría lo mismo. A escala 1 sin MSAA el resultado es el de leer la
+    /// textura tal cual. Siempre activo: un arreglo que dependa de la configuración de cada jugador no es un arreglo.
+    /// </summary>
+    private static bool Guard2D => true;
     private nint _small, _smallRtv, _smallSrv, _psSample;
 
     private const string ShSample = @"

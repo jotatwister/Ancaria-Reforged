@@ -180,6 +180,7 @@ internal static unsafe class BuffBar
     public static void Init(Config cfg)
     {
         Enabled = cfg.GetBool("Buffs", "Enabled", true);
+        _partyDiag = cfg.GetBool("Debug", "PartyDiag", false);
         _size = Math.Clamp(cfg.GetInt("Buffs", "Size", 32), 16, 96);
         _crop = Math.Clamp(cfg.GetInt("Buffs", "Crop", 12), 0, 40) / 100f;
         PotionCrop = Math.Clamp(cfg.GetInt("Buffs", "PotionCrop", 20), 0, 45) / 100f;
@@ -406,7 +407,43 @@ internal static unsafe class BuffBar
         }
         // 3) Pociones con efecto de duración (azul: mentor; negra: muerte de no muertos)
         shown = DrawPotions(device, ref rs, hero, screenW, shown);
+        if (_partyDiag) PartyDiag(hero);
         rs.RestoreAll();
+    }
+
+    // ---- diagnóstico: el grupo del héroe (¿están las invocaciones?) ----
+    // La tecla de «curar a los mercenarios» (0x612FA0) busca en el vector [héroe + 0x39C .. + 0x3A0], 9 bytes por entrada
+    // (id en +0), la criatura con menos vida (+0x4D8 / +0x4D4). Se apunta cada vez que cambia: id, tipo, vida, ocho bytes.
+    private static bool _partyDiag; // [Debug] PartyDiag=1
+    private static string _partyLast = "";
+    private static int _partyLogs;
+    private static void PartyDiag(nint hero)
+    {
+        if (_partyLogs >= 60) return;
+        try
+        {
+            nint st = *(nint*)(hero + 0x39C), en = *(nint*)(hero + 0x3A0);
+            var sb = new System.Text.StringBuilder();
+            var key = new System.Text.StringBuilder();
+            if (st != 0 && en > st && en - st <= 9 * 64)
+            {
+                nint om = *(nint*)0xAD5C40;
+                var get = (delegate* unmanaged[Thiscall]<nint, int, nint>)0x5FE000;
+                for (nint e = st; e + 9 <= en; e += 9)
+                {
+                    int id = *(int*)e;
+                    key.Append(id).Append(',');
+                    nint o = om != 0 ? get(om, id) : 0;
+                    sb.Append($" [{id}: {(o != 0 ? $"tipo {*(int*)(o + 0x10)}, vida {*(int*)(o + 0x4D8)}/{*(int*)(o + 0x4D4)}" : "no existe")}, +4 {*(int*)(e + 4)}, +8 {*(byte*)(e + 8)}]");
+                }
+            }
+            string now = sb.ToString(), k = key.ToString();
+            if (k == _partyLast) return; // (solo cuando cambian las criaturas, no su vida)
+            _partyLast = k;
+            _partyLogs++;
+            Log.Info($"BuffBar: grupo del héroe ({(now.Length == 0 ? "vacío" : now.Split('[').Length - 1 + " entradas")}):{now}");
+        }
+        catch (Exception ex) { if (_partyLogs++ < 60) Log.Error("BuffBar: grupo: " + ex.Message); }
     }
 
     // ---- pociones ----

@@ -24,16 +24,16 @@ internal sealed unsafe class Backend9 : Backend
 
     // ---- dispositivo ----
 
-    public override bool Create() => Device9.Create();
+    protected override bool CreateImpl() => Device9.Create();
     public override bool Ready => Device9.Dev != 0;
-    public override void Evict()
+    protected override void EvictImpl()
     {
         if (D != 0) ((delegate* unmanaged[Stdcall]<nint, int>)Layer.Fn(D, Device9.EvictManagedResources))(D);
     }
 
     // ---- superficies ----
 
-    public override bool CreateTexture(Surface7 s)
+    protected override bool CreateTextureImpl(Surface7 s)
     {
         if (!Device9.Create()) return false;
         nint tex = 0;
@@ -45,7 +45,7 @@ internal sealed unsafe class Backend9 : Backend
         return true;
     }
 
-    public override bool CreateSysMem(Surface7 s)
+    protected override bool CreateSysMemImpl(Surface7 s)
     {
         if (!Device9.Create()) return false;
         nint surf = 0;
@@ -55,7 +55,7 @@ internal sealed unsafe class Backend9 : Backend
         return true;
     }
 
-    public override void Release(Surface7 s)
+    protected override void ReleaseImpl(Surface7 s)
     {
         Layer.ReleaseCom(s.Surf); s.Surf = 0;
         Layer.ReleaseCom(s.Tex); s.Tex = 0;
@@ -71,7 +71,7 @@ internal sealed unsafe class Backend9 : Backend
     private static nint ScreenCpu => Device9.SceneSurf != 0 ? Device9.Mirror : Device9.BackBuffer;
     private static int _lockErrors, _dcErrors, _presentErrors;
 
-    public override bool Lock(Surface7 s, int* rect, uint flags, out byte* bits, out int pitch)
+    protected override bool LockImpl(Surface7 s, int* rect, uint flags, out byte* bits, out int pitch)
     {
         bits = null; pitch = 0;
         int* lr = stackalloc int[2]; // D3DLOCKED_RECT { Pitch, pBits }
@@ -89,7 +89,7 @@ internal sealed unsafe class Backend9 : Backend
         return true;
     }
 
-    public override void Unlock(Surface7 s)
+    protected override void UnlockImpl(Surface7 s)
     {
         if (s.Type == Surface7.Kind.Texture) { ((delegate* unmanaged[Stdcall]<nint, uint, int>)Layer.Fn(s.Tex, 20))(s.Tex, 0); return; }
         nint t = s.Screen ? ScreenCpu : Target(s);
@@ -97,7 +97,7 @@ internal sealed unsafe class Backend9 : Backend
         if (s.Screen) Device9.EndCpuAccess();
     }
 
-    public override int GetDC(Surface7 s, nint* hdc)
+    protected override int GetDCImpl(Surface7 s, nint* hdc)
     {
         nint t = s.Screen ? Device9.BeginCpuAccess() : Target(s);
         if (t == 0) return Layer.E_FAIL;
@@ -108,7 +108,7 @@ internal sealed unsafe class Backend9 : Backend
         return hr;
     }
 
-    public override int ReleaseDC(Surface7 s, nint hdc)
+    protected override int ReleaseDCImpl(Surface7 s, nint hdc)
     {
         nint t = s.Screen ? ScreenCpu : Target(s);
         if (t == 0) return Layer.E_FAIL;
@@ -117,14 +117,14 @@ internal sealed unsafe class Backend9 : Backend
         return hr;
     }
 
-    public override int FillScreen(int* rect, uint color)
+    protected override int FillScreenImpl(int* rect, uint color)
     {
         var fill = (delegate* unmanaged[Stdcall]<nint, nint, int*, uint, int>)Layer.Fn(D, Device9.ColorFill);
         if (Device9.MsaaTarget != 0) fill(D, Device9.MsaaTarget, rect, color | 0xFF000000);
         return fill(D, Device9.Canvas, rect, color | 0xFF000000);
     }
 
-    public override void Present(bool gameFrame)
+    protected override void PresentImpl(bool gameFrame)
     {
         if (D == 0) return;
         if (!Device9.Recover()) { System.Threading.Thread.Sleep(10); return; } // perdido: se espera a volver
@@ -137,6 +137,7 @@ internal sealed unsafe class Backend9 : Backend
             bool sc = Device9.SceneSurf != 0 && OutW > 0;
             Overlay.Draw(sc ? OutW / (float)Width : 1f, sc ? OutH / (float)Height : 1f);
         }
+        VideoPlayer.Draw();
         OptionsMenu.Draw();
         int* src = stackalloc int[4];
         src[0] = 0; src[1] = 0; src[2] = OutW; src[3] = OutH;
@@ -174,7 +175,7 @@ internal sealed unsafe class Backend9 : Backend
     private static int Ts(int s) => s == 1 ? 256 : s >= 4 && s <= 6 ? 257 + (s - 4) : s;
     private static int Sampler(uint stage, int s, uint v) => ((delegate* unmanaged[Stdcall]<nint, uint, int, uint, int>)Layer.Fn(D, Device9.SetSamplerState))(D, stage, s, v);
 
-    public override uint DefaultRenderState(int s)
+    protected override uint DefaultRenderStateImpl(int s)
     {
         if (s == 4) return 1; // TEXTUREPERSPECTIVE
         if (!Supported(s)) return 0;
@@ -183,7 +184,7 @@ internal sealed unsafe class Backend9 : Backend
         return v;
     }
 
-    public override uint DefaultTextureStageState(uint stage, int t)
+    protected override uint DefaultTextureStageStateImpl(uint stage, int t)
     {
         uint v = 0;
         int s9 = SamplerOf(t);
@@ -192,9 +193,9 @@ internal sealed unsafe class Backend9 : Backend
         return v;
     }
 
-    public override int SetRenderState(int s, uint v) => Supported(s) ? Device9.RS(s, v) : 0;
+    protected override int SetRenderStateImpl(int s, uint v) => Supported(s) ? Device9.RS(s, v) : 0;
 
-    public override int SetTextureStageState(uint stage, int t, uint v)
+    protected override int SetTextureStageStateImpl(uint stage, int t, uint v)
     {
         if (t == 12) { Sampler(stage, 1, v); return Sampler(stage, 2, v); } // ADDRESS: U y V
         int s9 = SamplerOf(t);
@@ -205,31 +206,31 @@ internal sealed unsafe class Backend9 : Backend
 
     // ---- matrices, viewport, material, luces ----
 
-    public override int SetTransform(int s, float* m) => ((delegate* unmanaged[Stdcall]<nint, int, float*, int>)Layer.Fn(D, Device9.SetTransform))(D, Ts(s), m);
-    public override int GetTransform(int s, float* m) => ((delegate* unmanaged[Stdcall]<nint, int, float*, int>)Layer.Fn(D, Device9.GetTransform))(D, Ts(s), m);
-    public override int MultiplyTransform(int s, float* m) => ((delegate* unmanaged[Stdcall]<nint, int, float*, int>)Layer.Fn(D, Device9.MultiplyTransform))(D, Ts(s), m);
-    public override int SetViewport(nint vp)
+    protected override int SetTransformImpl(int s, float* m) => ((delegate* unmanaged[Stdcall]<nint, int, float*, int>)Layer.Fn(D, Device9.SetTransform))(D, Ts(s), m);
+    protected override int GetTransformImpl(int s, float* m) => ((delegate* unmanaged[Stdcall]<nint, int, float*, int>)Layer.Fn(D, Device9.GetTransform))(D, Ts(s), m);
+    protected override int MultiplyTransformImpl(int s, float* m) => ((delegate* unmanaged[Stdcall]<nint, int, float*, int>)Layer.Fn(D, Device9.MultiplyTransform))(D, Ts(s), m);
+    protected override int SetViewportImpl(nint vp)
     {
         if (vp != 0) for (int i = 0; i < 6; i++) _vp[i] = ((int*)vp)[i];
         return ((delegate* unmanaged[Stdcall]<nint, nint, int>)Layer.Fn(D, Device9.SetViewport))(D, vp);
     }
-    public override int GetViewport(nint vp) => ((delegate* unmanaged[Stdcall]<nint, nint, int>)Layer.Fn(D, Device9.GetViewport))(D, vp);
-    public override int SetMaterial(nint m) => ((delegate* unmanaged[Stdcall]<nint, nint, int>)Layer.Fn(D, Device9.SetMaterial))(D, m);
-    public override int GetMaterial(nint m) => ((delegate* unmanaged[Stdcall]<nint, nint, int>)Layer.Fn(D, Device9.GetMaterial))(D, m);
-    public override int SetLight(uint i, nint l) => ((delegate* unmanaged[Stdcall]<nint, uint, nint, int>)Layer.Fn(D, Device9.SetLight))(D, i, l);
-    public override int GetLight(uint i, nint l) => ((delegate* unmanaged[Stdcall]<nint, uint, nint, int>)Layer.Fn(D, Device9.GetLight))(D, i, l);
-    public override int LightEnable(uint i, int on) => ((delegate* unmanaged[Stdcall]<nint, uint, int, int>)Layer.Fn(D, Device9.LightEnable))(D, i, on);
-    public override int GetLightEnable(uint i, int* on) => ((delegate* unmanaged[Stdcall]<nint, uint, int*, int>)Layer.Fn(D, Device9.GetLightEnable))(D, i, on);
+    protected override int GetViewportImpl(nint vp) => ((delegate* unmanaged[Stdcall]<nint, nint, int>)Layer.Fn(D, Device9.GetViewport))(D, vp);
+    protected override int SetMaterialImpl(nint m) => ((delegate* unmanaged[Stdcall]<nint, nint, int>)Layer.Fn(D, Device9.SetMaterial))(D, m);
+    protected override int GetMaterialImpl(nint m) => ((delegate* unmanaged[Stdcall]<nint, nint, int>)Layer.Fn(D, Device9.GetMaterial))(D, m);
+    protected override int SetLightImpl(uint i, nint l) => ((delegate* unmanaged[Stdcall]<nint, uint, nint, int>)Layer.Fn(D, Device9.SetLight))(D, i, l);
+    protected override int GetLightImpl(uint i, nint l) => ((delegate* unmanaged[Stdcall]<nint, uint, nint, int>)Layer.Fn(D, Device9.GetLight))(D, i, l);
+    protected override int LightEnableImpl(uint i, int on) => ((delegate* unmanaged[Stdcall]<nint, uint, int, int>)Layer.Fn(D, Device9.LightEnable))(D, i, on);
+    protected override int GetLightEnableImpl(uint i, int* on) => ((delegate* unmanaged[Stdcall]<nint, uint, int*, int>)Layer.Fn(D, Device9.GetLightEnable))(D, i, on);
 
     // ---- escena y dibujo ----
 
-    public override bool BeginFrame() => Device9.Recover();
-    public override int BeginScene() => ((delegate* unmanaged[Stdcall]<nint, int>)Layer.Fn(D, Device9.BeginScene))(D);
-    public override int EndScene() => ((delegate* unmanaged[Stdcall]<nint, int>)Layer.Fn(D, Device9.EndScene))(D);
-    public override int Clear(uint count, nint rects, uint flags, uint color, float z, uint stencil)
+    protected override bool BeginFrameImpl() => Device9.Recover();
+    protected override int BeginSceneImpl() => ((delegate* unmanaged[Stdcall]<nint, int>)Layer.Fn(D, Device9.BeginScene))(D);
+    protected override int EndSceneImpl() => ((delegate* unmanaged[Stdcall]<nint, int>)Layer.Fn(D, Device9.EndScene))(D);
+    protected override int ClearImpl(uint count, nint rects, uint flags, uint color, float z, uint stencil)
         => ((delegate* unmanaged[Stdcall]<nint, uint, nint, uint, uint, float, uint, int>)Layer.Fn(D, Device9.Clear))(D, count, rects, flags, color, z, stencil);
 
-    public override int SetTexture(uint stage, Surface7? s)
+    protected override int SetTextureImpl(uint stage, Surface7? s)
         => ((delegate* unmanaged[Stdcall]<nint, uint, nint, int>)Layer.Fn(D, Device9.SetTexture))(D, stage, s?.Tex ?? 0);
 
     private static uint Prims(int type, uint n) => type switch
@@ -278,7 +279,7 @@ internal sealed unsafe class Backend9 : Backend
         return true;
     }
 
-    public override int Draw(int type, uint fvf, nint verts, uint vcount, int stride)
+    protected override int DrawImpl(int type, uint fvf, nint verts, uint vcount, int stride)
     {
         uint p = Prims(type, vcount);
         if (p == 0 || verts == 0) return 0;
@@ -290,7 +291,7 @@ internal sealed unsafe class Backend9 : Backend
         return hr;
     }
 
-    public override int DrawIndexed(int type, uint fvf, nint verts, uint vcount, ushort* idx, uint icount, int stride)
+    protected override int DrawIndexedImpl(int type, uint fvf, nint verts, uint vcount, ushort* idx, uint icount, int stride)
     {
         uint p = Prims(type, icount);
         if (p == 0 || verts == 0 || idx == null) return 0;
@@ -304,7 +305,9 @@ internal sealed unsafe class Backend9 : Backend
 
     // ---- superposición ----
 
-    public override nint CreateRgbaTexture(int w, int h, uint* pixels)
+    public override (int w, int h) OverlayArea => Device9.SceneSurf != 0 && OutW > 0 ? (OutW, OutH) : (Width, Height);
+
+    protected override nint CreateRgbaTextureImpl(int w, int h, uint* pixels)
     {
         nint tex = 0;
         int hr = ((delegate* unmanaged[Stdcall]<nint, uint, uint, uint, uint, int, int, nint*, nint, int>)Layer.Fn(D, Device9.CreateTexture))(D, (uint)w, (uint)h, 1, 0, 21, 1, &tex, 0);
@@ -317,7 +320,7 @@ internal sealed unsafe class Backend9 : Backend
         return tex;
     }
 
-    public override void DrawOverlay(nint tex, float* verts, int quads)
+    protected override void DrawOverlayImpl(nint tex, float* verts, int quads)
     {
         if (D == 0 || Device9.StateBlock == 0 || quads <= 0) return;
         nint dev = D, sb = Device9.StateBlock;

@@ -39,7 +39,7 @@ internal sealed unsafe partial class Backend11
     /// <summary>¿Se puede llevar sombra? (solo con la imagen interna ampliada)</summary>
     public override bool ShadowsOn => Scaled && Layer.FontSharp > 0;
 
-    public override void FontGlyph(Surface7 atlas, int dx, int dy, int w, int h, char ch, nint font, int ox, int oy, bool known)
+    protected override void FontGlyphImpl(Surface7 atlas, int dx, int dy, int w, int h, char ch, nint font, int ox, int oy, bool known)
     {
         try
         {

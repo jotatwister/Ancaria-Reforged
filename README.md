@@ -1,6 +1,6 @@
 # Ancaria Reforged
 
-**Versión / Version 0.9.5 (beta)** · **Descarga / Download:** [GitHub](https://github.com/jotatwister/Ancaria-Reforged/releases) · [Nexus Mods](https://www.nexusmods.com/sacred/mods/77)
+**Versión / Version 0.9.6 (beta)** · **Descarga / Download:** [GitHub](https://github.com/jotatwister/Ancaria-Reforged/releases) · [Nexus Mods](https://www.nexusmods.com/sacred/mods/77)
 
 | | |
 |---|---|
@@ -26,11 +26,12 @@ mejoras de calidad de vida. Escrito en C# (.NET, NativeAOT).
 ### Qué hace
 
 - **Compatibilidad:** arregla cuelgues y cierres del juego original en Windows modernos (arranque, color de 16 bits,
-  modos de vídeo, Alt+Tab, vídeos) y evita que la ventana se minimice al cambiar de programa.
+  modos de vídeo, Alt+Tab, vídeos) y evita que la ventana se minimice al cambiar de programa. Los vídeos del juego se
+  reproducen con un reproductor propio (Media Foundation): con el del juego salían en negro en muchos equipos.
 - **Imagen:** panorámico 16:9 y ultrapanorámico 21:9, motor Direct3D 11 propio, dibujo a la resolución del monitor,
   antialiasing, filtrado anisótropo, luz por píxel, ajuste de color y modos ventana, sin bordes o pantalla completa.
 - **Interfaz:** minimapa siempre visible, buffos activos con su tiempo junto al retrato, segundos de recarga,
-  nivel y bonus de supervivencia, misiones activas a la izquierda, nombres de objetos fijos con Alt y filtro por
+  nivel y bonus de supervivencia, misiones activas a la izquierda (la que sigue la brújula, resaltada), nombres de objetos fijos con Alt y filtro por
   calidad, y comparación de cada objeto con el que llevas equipado.
 - **Comodidad:** el oro se recoge solo al pasar a su lado (en partida individual) y, al atacar a un enemigo, el cursor
   se queda sobre él, también con armas a distancia.
@@ -125,12 +126,13 @@ quality-of-life improvements. Written in C# (.NET, NativeAOT).
 ### Features
 
 - **Compatibility:** fixes hangs and crashes of the original game on modern Windows (startup, 16-bit colour,
-  video modes, Alt+Tab, videos) and keeps the window from minimising when you switch apps.
+  video modes, Alt+Tab, videos) and keeps the window from minimising when you switch apps. The game's videos play
+  through the mod's own player (Media Foundation): with the game's player they stayed black on many PCs.
 - **Graphics:** 16:9 widescreen and 21:9 ultrawide, custom Direct3D 11 renderer, rendering at your monitor's
   resolution, antialiasing, anisotropic filtering, per-pixel lighting, colour adjustment and windowed, borderless or
   fullscreen modes.
 - **Interface:** always-on minimap, active buffs with their remaining time by the portrait, cooldown seconds,
-  level and survival bonus, active quests on the left, pinned item names with Alt with a quality filter, and a
+  level and survival bonus, active quests on the left (the one the compass follows, highlighted), pinned item names with Alt with a quality filter, and a
   comparison of every item with the one you have equipped.
 - **Convenience:** gold is picked up just by walking past it (single player), and when you attack an enemy the cursor
   stays on it, ranged weapons included.

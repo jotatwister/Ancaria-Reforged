@@ -34,9 +34,8 @@ internal static unsafe class UiCanvas
     public static int Left;
 
     /// <summary>
-    /// Desplazamiento efectivo del lienzo: Left, o 0 mientras el mapa grande (cUI_Manager.windows[5], cUI_Megamap)
-    /// está abierto. Esa ventana ya mide 1366x768 y su bucle de piezas cubre x < 0x556: se dibuja (y recibe el
-    /// ratón) en coordenadas de pantalla, a pantalla completa.
+    /// Desplazamiento efectivo del lienzo. El mapa grande (cUI_Manager.windows[5], cUI_Megamap) también va en el
+    /// lienzo: con UiCenter, Widescreen deja su ventana en 1024x768 (su lámina y su marco son de 1024).
     /// </summary>
     public static int Shift => Left; // (probado: con el mapa grande sin lienzo, su lámina y su marco son de 1024 y se pegaban a la izquierda)
     /// <summary>¿Está abierto el mapa grande (windows[5])?</summary>

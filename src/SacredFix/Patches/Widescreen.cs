@@ -409,9 +409,15 @@ internal sealed class Widescreen : IPatch
         // carga (SRCCOPY) deben quedarse en 1024: la interfaz sigue siendo de 1024 de ancho (sacred-bild: «correctos
         // dentro del lienzo, no necesitan parches»). Solo se ensancha el fondo negro (BLACKNESS).
         bool uiCanvas = cfg.GetBool("Display", "UiCenter", false);
+        // Tampoco el tamaño de la ventana del mapa grande (0x759CBC, que se pasa a su constructor 0x6C7540) ni el límite
+        // de su bucle de piezas (0x6C9D23): con el lienzo, el mapa se dibuja y recibe el ratón en 1024. Con 1366, los
+        // botones que coloca en «ancho / 2» (+0xC0440 y +0xC04BC) y la zona de botones donde la vista ampliada de la
+        // chincheta deja de seguir al ratón (+0xC0538) se iban 171 px a la derecha: botones repetidos y, al pulsar la
+        // chincheta, la vista ampliada saltaba al borde de abajo del mapa (sin explorar: negra).
         if (groups.Contains(2))
             foreach (var e in Stage2)
-                if (!uiCanvas || !(e.what.StartsWith("recorte") || e.what.StartsWith("BitBlt SRCCOPY"))) all.Add(e);
+                if (!uiCanvas || !(e.what.StartsWith("recorte") || e.what.StartsWith("BitBlt SRCCOPY")
+                                   || e.what.StartsWith("rect. pantalla D") || e.what.StartsWith("límite C"))) all.Add(e);
         if (groups.Contains(3)) all.AddRange(Stage3);
         // 6 = solo los límites de descarte de la etapa 3 (fcomp 1024.0 / 768.0)
         if (groups.Contains(6) && !groups.Contains(3))

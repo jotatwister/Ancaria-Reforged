@@ -420,11 +420,15 @@ internal sealed unsafe class Device7
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
     private static int DrawPrimitive(nint self, int type, uint fvf, nint verts, uint count, uint flags)
-        => B.Draw(type, fvf, verts, count, Stride(fvf));
+    {
+        return B.Draw(type, fvf, verts, count, Stride(fvf));
+    }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
     private static int DrawIndexedPrimitive(nint self, int type, uint fvf, nint verts, uint vcount, ushort* idx, uint icount, uint flags)
-        => B.DrawIndexed(type, fvf, verts, vcount, idx, icount, Stride(fvf));
+    {
+        return B.DrawIndexed(type, fvf, verts, vcount, idx, icount, Stride(fvf));
+    }
 
     private byte[] _strided = new byte[1 << 16];
 

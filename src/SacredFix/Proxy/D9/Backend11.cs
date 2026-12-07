@@ -53,7 +53,7 @@ internal sealed unsafe partial class Backend11 : Backend
     /// a ser Backend9 (Direct3D 9) para el resto de la partida: se llama al principio, antes de crear ninguna superficie.
     /// [Debug] D3D11ForceFail=1 lo fuerza, para probarlo.
     /// </summary>
-    public override bool Create()
+    protected override bool CreateImpl()
     {
         if (_dev != 0) return true;
         if (!_failed && CreateCore()) return true;
@@ -119,7 +119,7 @@ internal sealed unsafe partial class Backend11 : Backend
             ChooseRenderSize(Display.ImgW, Display.ImgH);
             if (!CreateBackBufferView() || !CreateScene() || !CreateSmall() || !CreatePipelines() || !CreateDepth()) return false;
             CreateMsaa();
-            if (Scaled) CreateBoundsGS();
+            if (Guard2D) CreateBoundsGS();
             if (_vpSaved[2] == 0) { _vpSaved[2] = Width; _vpSaved[3] = Height; }
             MouseScale.Install();
             if (_exclusive) EnterExclusive();
@@ -405,7 +405,7 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
         if (!force) Log.Info($"D11: la ventana cambia de tamaño: {w}x{h}");
     }
 
-    public override void Present(bool gameFrame)
+    protected override void PresentImpl(bool gameFrame)
     {
         long t = T0();
         PresentCore(gameFrame);
@@ -447,6 +447,7 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
         ((delegate* unmanaged[Stdcall]<nint, uint, uint, nint*, void>)Fn(_ctx, CtxPSSetSRV))(_ctx, 0, 1, &nul);
         if (gameFrame) Overlay.Frame();
         if (Overlay.Any && gameFrame) Overlay.Draw(Display.ImgW / (float)Width, Display.ImgH / (float)Height);
+        VideoPlayer.Draw();
         OptionsMenu.Draw();
         ((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Fn(_sc, ScPresent))(_sc, 1, 0);
         Unbind();
@@ -454,7 +455,7 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
 
     // ---- superposición ----
 
-    public override nint CreateRgbaTexture(int w, int h, uint* pixels)
+    protected override nint CreateRgbaTextureImpl(int w, int h, uint* pixels)
     {
         uint* t = stackalloc uint[11]; // D3D11_TEXTURE2D_DESC
         t[0] = (uint)w; t[1] = (uint)h; t[2] = 1; t[3] = 1; t[4] = 87; t[5] = 1; t[6] = 0; t[7] = 1 /* IMMUTABLE */; t[8] = 0x8; t[9] = 0; t[10] = 0;
@@ -469,8 +470,9 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
     }
 
     public override (int w, int h) SceneSize => (RW, RH);
+    public override (int w, int h) OverlayArea => ImgW > 0 ? (ImgW, ImgH) : (BBW, BBH);
 
-    public override bool DrawOverlayInScene(nint tex, float* verts, int quads)
+    protected override bool DrawOverlayInSceneImpl(nint tex, float* verts, int quads)
     {
         if (_dev == 0 || quads <= 0) return false;
         BindScene();
@@ -488,7 +490,7 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
         return true;
     }
 
-    public override void DrawOverlay(nint tex, float* verts, int quads)
+    protected override void DrawOverlayImpl(nint tex, float* verts, int quads)
     {
         if (_dev == 0 || quads <= 0 || _bbRtv == 0) return;
         nint rtv = _bbRtv;
@@ -575,7 +577,7 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
         return (byte*)_conv;
     }
 
-    public override bool CreateTexture(Surface7 s)
+    protected override bool CreateTextureImpl(Surface7 s)
     {
         long t = T0();
         bool r = CreateTextureCore(s);
@@ -613,14 +615,14 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
         return true;
     }
 
-    public override bool CreateSysMem(Surface7 s)
+    protected override bool CreateSysMemImpl(Surface7 s)
     {
         if (!Create()) return false;
         s.Cpu = (nint)NativeMemory.AllocZeroed((nuint)(s.W * s.H * s.Bpp));
         return s.Cpu != 0;
     }
 
-    public override void Release(Surface7 s)
+    protected override void ReleaseImpl(Surface7 s)
     {
         ReleaseShadow(s);
         if (_dcs.Remove(s, out var d)) { DeleteDC(d.dc); DeleteObject(d.bmp); }
@@ -766,7 +768,7 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
         x1 = Math.Clamp(rect[2], x0, s.W); y1 = Math.Clamp(rect[3], y0, s.H);
     }
 
-    public override bool Lock(Surface7 s, int* rect, uint flags, out byte* bits, out int pitch)
+    protected override bool LockImpl(Surface7 s, int* rect, uint flags, out byte* bits, out int pitch)
     {
         bits = null; pitch = 0;
         Clip(s, rect, out int x0, out int y0, out int x1, out int y1);
@@ -787,14 +789,14 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
         return true;
     }
 
-    public override void Unlock(Surface7 s)
+    protected override void UnlockImpl(Surface7 s)
     {
         if (!_locks.Remove(s, out var l) || l.ro) return;
         if (s.Screen) UploadScreen(l.x0, l.y0, l.x1, l.y1);
         else UploadTexture(s, l.x0, l.y0, l.x1, l.y1);
     }
 
-    public override int GetDC(Surface7 s, nint* dc)
+    protected override int GetDCImpl(Surface7 s, nint* dc)
     {
         long t = T0();
         int r = GetDCCore(s, dc);
@@ -829,7 +831,7 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
         return 0;
     }
 
-    public override int ReleaseDC(Surface7 s, nint dc)
+    protected override int ReleaseDCImpl(Surface7 s, nint dc)
     {
         long t = T0();
         int r = ReleaseDCCore(s, dc);
@@ -849,7 +851,7 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
         return 0;
     }
 
-    public override int FillScreen(int* rect, uint color)
+    protected override int FillScreenImpl(int* rect, uint color)
     {
         if (rect == null || (rect[0] <= 0 && rect[1] <= 0 && rect[2] >= Width && rect[3] >= Height)) return ClearScene(color);
         // un trozo: en memoria y de vuelta (D3D11.0 no tiene borrado de una parte)
@@ -878,8 +880,8 @@ float4 main(float4 pos : SV_Position, float4 col : COLOR0, float2 uv : TEXCOORD0
 
     // ---- dispositivo 3D: el dibujo está en Backend11.Draw.cs y la tubería fija en Backend11.Ffp.cs ----
 
-    public override void Evict() { }
-    public override bool BeginFrame() => true;
-    public override int BeginScene() => 0;
-    public override int EndScene() => 0;
+    protected override void EvictImpl() { }
+    protected override bool BeginFrameImpl() => true;
+    protected override int BeginSceneImpl() => 0;
+    protected override int EndSceneImpl() => 0;
 }

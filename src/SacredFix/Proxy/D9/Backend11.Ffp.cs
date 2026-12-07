@@ -37,7 +37,7 @@ internal sealed unsafe partial class Backend11
         return m;
     }
 
-    public override int SetTransform(int s, float* m)
+    protected override int SetTransformImpl(int s, float* m)
     {
         if ((uint)s >= 24 || m == null) return Layer.E_INVALIDARG;
         var d = Xf(s);
@@ -46,7 +46,7 @@ internal sealed unsafe partial class Backend11
         return 0;
     }
 
-    public override int GetTransform(int s, float* m)
+    protected override int GetTransformImpl(int s, float* m)
     {
         if ((uint)s >= 24 || m == null) return Layer.E_INVALIDARG;
         var d = Xf(s);
@@ -55,7 +55,7 @@ internal sealed unsafe partial class Backend11
     }
 
     /// <summary>D3D: la nueva = la dada · la actual.</summary>
-    public override int MultiplyTransform(int s, float* m)
+    protected override int MultiplyTransformImpl(int s, float* m)
     {
         if ((uint)s >= 24 || m == null) return Layer.E_INVALIDARG;
         var cur = Xf(s);
@@ -74,14 +74,14 @@ internal sealed unsafe partial class Backend11
     }
 
     // D3DMATERIAL7: diffuse, ambient, specular, emissive (r, g, b, a), power
-    public override int SetMaterial(nint m)
+    protected override int SetMaterialImpl(nint m)
     {
         if (m == 0) return Layer.E_INVALIDARG;
         for (int i = 0; i < 17; i++) _material[i] = ((float*)m)[i];
         _vsDirty = true;
         return 0;
     }
-    public override int GetMaterial(nint m)
+    protected override int GetMaterialImpl(nint m)
     {
         if (m == 0) return Layer.E_INVALIDARG;
         for (int i = 0; i < 17; i++) ((float*)m)[i] = _material[i];
@@ -89,7 +89,7 @@ internal sealed unsafe partial class Backend11
     }
 
     // D3DLIGHT7 (104 bytes): tipo, difusa, especular, ambiente, posición, dirección, alcance, falloff, a0, a1, a2, theta, phi
-    public override int SetLight(uint i, nint l)
+    protected override int SetLightImpl(uint i, nint l)
     {
         if (l == 0) return Layer.E_INVALIDARG;
         var d = new float[26];
@@ -98,13 +98,13 @@ internal sealed unsafe partial class Backend11
         _vsDirty = true;
         return 0;
     }
-    public override int GetLight(uint i, nint l)
+    protected override int GetLightImpl(uint i, nint l)
     {
         if (l == 0 || !_lights.TryGetValue(i, out var d)) return Layer.E_INVALIDARG;
         for (int k = 0; k < 26; k++) ((float*)l)[k] = d[k];
         return 0;
     }
-    public override int LightEnable(uint i, int on)
+    protected override int LightEnableImpl(uint i, int on)
     {
         if (!_lights.ContainsKey(i))
         {
@@ -118,7 +118,7 @@ internal sealed unsafe partial class Backend11
         _vsDirty = true;
         return 0;
     }
-    public override int GetLightEnable(uint i, int* on)
+    protected override int GetLightEnableImpl(uint i, int* on)
     {
         if (on == null) return Layer.E_INVALIDARG;
         if (!_lights.ContainsKey(i)) return Layer.E_INVALIDARG;

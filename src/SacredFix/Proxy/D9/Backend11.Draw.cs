@@ -39,28 +39,28 @@ internal sealed unsafe partial class Backend11
         _vpSaved[5] = BitConverter.SingleToInt32Bits(1f); // MaxZ
     }
 
-    public override uint DefaultRenderState(int s) => s switch
+    protected override uint DefaultRenderStateImpl(int s) => s switch
     {
         4 => 1, 7 => 1, 8 => 3, 9 => 2, 14 => 1, 19 => 2, 20 => 1, 22 => 3, 23 => 4, 25 => 8, 60 => 0xFFFFFFFF,
         137 => 1, 141 => 1, 145 => 1, 146 => 2, _ => 0,
     };
-    public override uint DefaultTextureStageState(uint stage, int t) => t switch
+    protected override uint DefaultTextureStageStateImpl(uint stage, int t) => t switch
     {
         1 => stage == 0 ? 4u : 1u, 2 => 2, 3 => 1, 4 => stage == 0 ? 2u : 1u, 5 => 2, 6 => 1, 11 => stage, 12 or 13 or 14 => 1,
         16 or 17 => 1, 18 => 1, 21 => 1, _ => 0,
     };
 
-    public override int SetRenderState(int s, uint v) { if ((uint)s < 256) { _rs[s] = v; if (s == 139) _vsDirty = true; } return 0; }
-    public override int SetTextureStageState(uint stage, int t, uint v)
+    protected override int SetRenderStateImpl(int s, uint v) { if ((uint)s < 256) { _rs[s] = v; if (s == 139) _vsDirty = true; } return 0; }
+    protected override int SetTextureStageStateImpl(uint stage, int t, uint v)
     {
         if (stage >= 8 || (uint)t >= 32) return 0;
         if (t == 12) { _tss[stage, 13] = v; _tss[stage, 14] = v; }
         _tss[stage, t] = v;
         return 0;
     }
-    public override int SetTexture(uint stage, Surface7? s) { if (stage < 8) _tex[stage] = s; return 0; }
-    public override int SetViewport(nint vp) { if (vp != 0) for (int i = 0; i < 6; i++) _vpSaved[i] = ((int*)vp)[i]; _vsDirty = true; return 0; }
-    public override int GetViewport(nint vp) { if (vp != 0) for (int i = 0; i < 6; i++) ((int*)vp)[i] = _vpSaved[i]; return 0; }
+    protected override int SetTextureImpl(uint stage, Surface7? s) { if (stage < 8) _tex[stage] = s; return 0; }
+    protected override int SetViewportImpl(nint vp) { if (vp != 0) for (int i = 0; i < 6; i++) _vpSaved[i] = ((int*)vp)[i]; _vsDirty = true; return 0; }
+    protected override int GetViewportImpl(nint vp) { if (vp != 0) for (int i = 0; i < 6; i++) ((int*)vp)[i] = _vpSaved[i]; return 0; }
 
     // ---- objetos de D3D11 ----
     private nint _depth, _dsv;
@@ -246,12 +246,12 @@ float4 Font2D(Texture2D t, SamplerState s, float2 uv, float4 ub)
         return cop | (ulong)(_tss[s, 2] & 0x3F) << 5 | (ulong)(_tss[s, 3] & 0x3F) << 11 | (ulong)(_tss[s, 4] & 0x1F) << 17
             | (ulong)(_tss[s, 5] & 0x3F) << 22 | (ulong)(_tss[s, 6] & 0x3F) << 28 | (ulong)(Math.Min(_tss[s, 11] & 0xFFFF, 3)) << 34
             | (tex ? 1UL : 0) << 36 | (smooth2d && _tss[s, 16] == 1 ? 1UL : 0) << 37 | (smooth2d && _tss[s, 16] == 2 ? 1UL : 0) << 38
-            | (smooth2d && tex && _tex[s]!.Font && Layer.FontSharp > 0 ? 1UL : 0) << 39;
+            | (smooth2d && Scaled && tex && _tex[s]!.Font && Layer.FontSharp > 0 ? 1UL : 0) << 39;
     }
 
     private PsKey CurrentPsKey(bool is3d, uint vsFlags, uint fvf, bool tri)
     {
-        bool sm = !is3d && Scaled;
+        bool sm = !is3d && Guard2D;
         ulong s0 = StageKey(0, sm), s1 = s0 != 0 ? StageKey(1, sm) : 0, s2 = s1 != 0 ? StageKey(2, sm) : 0, s3 = s2 != 0 ? StageKey(3, sm) : 0;
         uint f = (_rs[15] != 0 ? (_rs[25] & 0xF) : 8u) | (_rs[29] != 0 ? 0x10u : 0);
         // alpha-to-coverage: prueba de alfa «mayor que», sin mezcla y con MSAA
@@ -259,7 +259,7 @@ float4 Font2D(Texture2D t, SamplerState s, float2 uv, float4 ub)
         // luz por píxel: las opciones de la luz y si el vértice trae color difuso / especular
         uint lit = (vsFlags & PixelLightFlag) != 0 ? (vsFlags & 0x1FFF) | ((fvf & 0x40) != 0 ? 1u << 14 : 0) | ((fvf & 0x80) != 0 ? 1u << 15 : 0) | 1u << 16 : 0;
         // lo 2D ampliado en triángulos: límites de la pieza (geometry shader) para no leer fuera de ella
-        if (!is3d && Scaled && tri && ((s0 | s1 | s2 | s3) & (7UL << 37)) != 0 && _gs != 0) f |= 0x40;
+        if (!is3d && Guard2D && tri &&((s0 | s1 | s2 | s3) & (7UL << 37)) != 0 && _gs != 0) f |= 0x40;
         return new PsKey(s0, s1, s2, s3, f, lit);
     }
 
@@ -522,7 +522,9 @@ float4 Font2D(Texture2D t, SamplerState s, float2 uv, float4 ub)
         UpdateVsConstants();
         uint tf = _rs[60];
         _psCbData[0] = ((tf >> 16) & 0xFF) / 255f; _psCbData[1] = ((tf >> 8) & 0xFF) / 255f; _psCbData[2] = (tf & 0xFF) / 255f; _psCbData[3] = (tf >> 24) / 255f;
-        _psCbData[4] = _rs[24] & 0xFF; _psCbData[5] = Math.Max(Sx, 1f); _psCbData[6] = Layer.FontSharp;
+        // misc.y (Smooth2D): ancho de la mezcla entre texels. Ampliado, un píxel de pantalla; sin ampliar, ninguna: el
+        // texel más cercano, como el filtro de punto que pide el juego (con 1 salía un bilineal: iconos borrosos)
+        _psCbData[4] = _rs[24] & 0xFF; _psCbData[5] = Scaled ? Math.Max(Sx, 1f) : 1000f; _psCbData[6] = Layer.FontSharp;
         bool same = true;
         for (int i = 0; i < 8; i++) if (_psCbData[i] != _psCbSent[i]) { same = false; break; }
         if (!same)
@@ -601,14 +603,14 @@ float4 Font2D(Texture2D t, SamplerState s, float2 uv, float4 ub)
         return 0;
     }
 
-    public override int Draw(int type, uint fvf, nint verts, uint vcount, int stride)
+    protected override int DrawImpl(int type, uint fvf, nint verts, uint vcount, int stride)
     {
         long t = T0();
         int r = DrawCore(type, fvf, verts, vcount, null, 0, stride);
         T1(Pf.Dibujo, t);
         return r;
     }
-    public override int DrawIndexed(int type, uint fvf, nint verts, uint vcount, ushort* idx, uint icount, int stride)
+    protected override int DrawIndexedImpl(int type, uint fvf, nint verts, uint vcount, ushort* idx, uint icount, int stride)
     {
         if (idx == null) return 0;
         long t = T0();
@@ -625,7 +627,7 @@ float4 main(float4 pos : SV_Position, float2 uv : TEXCOORD0, out float d : SV_De
     private nint _psClear, _clearCb, _blendNoColor;
 
     /// <summary>Clear de D3D7: sin rectángulos borra el viewport; con ellos, cada uno (recortado al viewport).</summary>
-    public override int Clear(uint count, nint rects, uint flags, uint color, float z, uint stencil)
+    protected override int ClearImpl(uint count, nint rects, uint flags, uint color, float z, uint stencil)
     {
         if (_dev == 0 || _dsv == 0) return 0;
         int vx = Math.Max(0, _vpSaved[0]), vy = Math.Max(0, _vpSaved[1]);

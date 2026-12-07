@@ -139,6 +139,7 @@ internal static unsafe class Layer
         if (Enabled && WindowStyle != 0 && cfg.GetBool("Fixes", "KeepWindowOnFocusLoss", true)) KeepWindowOnFocusLoss();
         if (Enabled) Log.Info($"D9: capa propia DirectDraw 7 / Direct3D 7 -> Direct3D 9 activada (MSAA {MultiSample}x)");
         if (Enabled && !cfg.GetBool("Display", "D3D9Videos", true)) SkipVideos();
+        else if (Enabled && cfg.GetBool("Display", "VideoPlayer", true)) VideoPlayer.Install();
     }
 
     /// <summary>
