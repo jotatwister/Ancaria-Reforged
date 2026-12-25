@@ -17,8 +17,8 @@ namespace SacredFix.Proxy.D9;
 /// </summary>
 internal static unsafe class MenuFont
 {
-    private const int W = 1024, H = 512, BodyPx = 32, TitlePx = 40;
-    public const string Chars = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~áéíóúüñÁÉÍÓÚÜÑ¿¡·–«»‹›";
+    private const int W = 1024, H = 1024, BodyPx = 32, TitlePx = 40;
+    public const string Chars = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~áéíóúüñÁÉÍÓÚÜÑ¿¡·–«»‹›ЁёАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюя№";
     private static readonly Dictionary<char, (float u0, float v0, float u1, float v1, int adv)>[] _g = { new(), new() };
     private static readonly int[] _cellH = new int[2];
     private static nint _tex;

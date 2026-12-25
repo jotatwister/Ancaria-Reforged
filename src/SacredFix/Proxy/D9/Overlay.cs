@@ -17,13 +17,15 @@ internal static unsafe partial class Overlay
     public static bool HeroInfo { get; private set; }
     public static bool Any => Enabled || Cooldowns || HeroInfo || PotionCount;
     private static int _x = 150, _y = 6, _size = 16;
-    // todos los caracteres latinos (ASCII, Latin-1 y Latin Extended-A: también č, ř, š, ž...) para los textos del juego
+    // todos los caracteres latinos (ASCII, Latin-1 y Latin Extended-A: también č, ř, š, ž...) y cirílicos para los textos del juego
     private static readonly string Chars = BuildChars();
     private static string BuildChars()
     {
         var sb = new System.Text.StringBuilder();
         for (int c = 32; c < 127; c++) sb.Append((char)c);
         for (int c = 0xA1; c < 0x180; c++) sb.Append((char)c);
+        for (int c = 0x401; c < 0x460; c++) if (c != 0x40D && c != 0x450 && c != 0x45D) sb.Append((char)c); // cirílico (ruso, ucraniano...)
+        sb.Append('№');
         return sb.ToString();
     }
     private static readonly System.Collections.Generic.Dictionary<char, int> _ix = BuildIndex();
@@ -33,7 +35,7 @@ internal static unsafe partial class Overlay
         for (int i = 0; i < Chars.Length; i++) d[Chars[i]] = i;
         return d;
     }
-    private const int AtlasW = 512, AtlasH = 512, RowH = 36;
+    private const int AtlasW = 512, AtlasH = 1024, RowH = 36;
     private static readonly float[] _v0 = new float[Chars.Length];
     private static nint _font;          // IDirect3DTexture9
     private static readonly float[] _u0 = new float[Chars.Length], _u1 = new float[Chars.Length];
